@@ -1,13 +1,18 @@
 """Population of pulse-coupled phase oscillators driven by one pulse train.
 
 Same features as the uncoupled population (log-spaced frequencies, staggered
-starts, three-panel phase traces, heatmap, rotation number and stroboscopic
-plots), with one addition: each time an oscillator wraps to phase 0 it emits a
-spike that shifts the phase of every other oscillator.
+starts, heatmap, rotation number and stroboscopic plots), with one addition:
+each time an oscillator wraps to phase 0 it emits a spike that shifts the phase
+of every other oscillator.
 
 A received spike acts through the same phase response curve as the input pulse,
 but more weakly. It arrives one time step (1 ms) after it is fired.
+
+Running this file shows the dense population twice: without coupling, and with
+coupling set to COUPLING.
 """
+from functools import partial
+
 import matplotlib.pyplot as plt
 import numpy as np
 
@@ -18,7 +23,7 @@ CFG = pop.single.CFG
 # Strengths are relative to one input pulse (= 1). COUPLING is the total an
 # oscillator receives if all the others spike at once; each of the N - 1
 # connections carries an equal share, so population size doesn't change it.
-COUPLING = 0.5
+COUPLING = 0.75
 
 
 def prc_array(phi, c=CFG):
@@ -77,35 +82,21 @@ def relabel(fig, starts_with, new_label):
                     text.set_text(new_label)
 
 
-def plot_traces():
-    """Three-panel phase traces for the small population."""
-    beat = np.arange(0.1, pop.T_END, 1 / pop.BEAT_HZ)
-    spikes, traces = simulate_population(pop.FREQS, pop.STARTS, beat, pop.T_END)
-
-    print(f"Input pulse: {pop.BEAT_HZ} Hz, coupling: {COUPLING:g}")
-    print("natural (Hz) -> driven rate over the second half (Hz)")
-    for f, s in zip(pop.FREQS, spikes):
-        late = s[s >= pop.T_END / 2]
-        print(f"  {f:4.2f} -> {1 / np.diff(late).mean():.2f}")
-
-    fig = pop.plot_population(pop.FREQS, beat, traces)
-    fig.suptitle(f"{len(pop.FREQS)} coupled oscillators (coupling {COUPLING:g}) "
-                 "driven by a shared pulse train")
-    return fig
-
-
-def plot_entrainment():
+def plot_entrainment(coupling=COUPLING):
     """Heatmap, rotation number and stroboscopic plot for the dense population."""
-    result = ent.run(ent.FREQS, ent.BEAT_HZ, ent.T_END, simulate=simulate_population)
+    result = ent.run(ent.FREQS, ent.BEAT_HZ, ent.T_END,
+                     simulate=partial(simulate_population, coupling=coupling))
     fig = ent.plot_entrainment(ent.FREQS, *result)
-    fig.suptitle(f"{len(ent.FREQS)} coupled oscillators (coupling {COUPLING:g}), "
+    kind = "coupled" if coupling else "uncoupled"
+    fig.suptitle(f"{len(ent.FREQS)} {kind} oscillators (coupling {coupling:g}), "
                  f"{ent.FREQS[0]:g}-{ent.FREQS[-1]:g} Hz, driven at {ent.BEAT_HZ} Hz")
-    # The prediction uses the input pulse alone, so say so
-    relabel(fig, "stable 1:1", "stable 1:1 phase predicted by PRC without coupling")
+    if coupling:  # the prediction uses the input pulse alone, so say so
+        relabel(fig, "stable 1:1",
+                "stable 1:1 phase predicted by PRC without coupling")
     return fig
 
 
 if __name__ == "__main__":
-    plot_traces()
-    plot_entrainment()
+    plot_entrainment(coupling=0.0)
+    plot_entrainment(coupling=COUPLING)
     plt.show()
