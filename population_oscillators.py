@@ -18,7 +18,7 @@ single = module_from_spec(_spec)
 _spec.loader.exec_module(single)
 
 FREQS = np.geomspace(1.0, 4.0, 13)  # natural frequencies (Hz), constant ratio
-BEAT_HZ = 2.05                      # input pulse rate (Hz)
+BEAT_HZ = 1.95                      # input pulse rate (Hz)
 T_END = 10.0                        # simulation length (s)
 N_PANELS = 3                        # frequency groups, one subplot each
 # Line colours within a panel (colour-blind-checked order); red is not used here

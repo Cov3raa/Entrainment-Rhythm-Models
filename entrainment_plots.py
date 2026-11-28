@@ -10,6 +10,7 @@ arrives, so a 1:1 locked oscillator keeps a constant value.
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.patheffects import withStroke
 
 import population_oscillators as pop
 
@@ -24,7 +25,8 @@ RATIOS = {"1:2": 1 / 2, "2:3": 2 / 3, "3:4": 3 / 4, "1:1": 1, "5:4": 5 / 4,
           "3:2": 3 / 2, "7:4": 7 / 4, "2:1": 2}  # oscillator spikes : pulses
 
 
-def run(freqs=FREQS, beat_hz=BEAT_HZ, t_end=T_END):
+def run(freqs=FREQS, beat_hz=BEAT_HZ, t_end=T_END,
+        simulate=pop.simulate_population):
     """Simulate; return pulse times and each oscillator's phase at every pulse.
 
     wrapped:   phase just before each pulse acts, in [0, 1)
@@ -35,7 +37,7 @@ def run(freqs=FREQS, beat_hz=BEAT_HZ, t_end=T_END):
     beat = np.arange(0.1, t_end, 1 / beat_hz)
     starts = np.random.default_rng(pop.SEED).permutation(
         np.linspace(0.0, pop.START_SPREAD, len(freqs)))
-    spikes, traces = pop.simulate_population(freqs, starts, beat, t_end)
+    spikes, traces = simulate(freqs, starts, beat, t_end)
 
     idx = np.round(beat / dt).astype(int)         # time step of each pulse
     phase = traces[:, idx - 1] + dt * freqs[:, None]
@@ -73,13 +75,20 @@ def plot_entrainment(freqs, beat, wrapped, unwrapped, beat_hz=BEAT_HZ):
     step = np.sqrt(freqs[1] / freqs[0])  # half a log-spaced row
     f_edges = np.append(freqs / step, freqs[-1] * step)
     f_lim = (f_edges[0], f_edges[-1])
+    # Same legend entry on every panel; white edge keeps it visible on any colour
+    drive = dict(color="black", ls="--", lw=1.2,
+                 label=f"driving frequency ({beat_hz:g} Hz)",
+                 path_effects=[withStroke(linewidth=3, foreground="white")])
+    below = dict(loc="upper center", frameon=False)
 
     # 1. Relative-phase heatmap
     ax = axes["heat"]
     t_edges = np.append(beat, beat[-1] + 1 / beat_hz) - 0.5 / beat_hz
     mesh = ax.pcolormesh(t_edges, f_edges, wrapped, cmap="twilight",
                          vmin=0, vmax=1, rasterized=True)
+    ax.axhline(beat_hz, **drive)
     log_frequency_axis(ax.yaxis, ax, "y")
+    ax.legend(bbox_to_anchor=(0.5, -0.12), **below)
     ax.set(xlabel="time (s)", ylabel="natural frequency (Hz, log)", ylim=f_lim,
            title="Relative phase at each pulse")
     fig.colorbar(mesh, ax=ax, label="phase at pulse (cycles)")
@@ -92,6 +101,7 @@ def plot_entrainment(freqs, beat, wrapped, unwrapped, beat_hz=BEAT_HZ):
     ax.plot(freqs, rot, "o", color="#2a78d6", ms=3, label="driven")
     for value in RATIOS.values():
         ax.axhline(value, color="0.85", lw=0.8, zorder=0)
+    ax.axvline(beat_hz, **drive)
     log_frequency_axis(ax.xaxis, ax, "x")
     y_lim = (0.45, 2.08)
     ax.set(xlabel="natural frequency (Hz, log)", xlim=f_lim, ylim=y_lim,
@@ -112,11 +122,12 @@ def plot_entrainment(freqs, beat, wrapped, unwrapped, beat_hz=BEAT_HZ):
     points = ax.scatter(wrapped[:, -n:], np.repeat(freqs[:, None], n, axis=1),
                         c=np.tile(number, (len(freqs), 1)), cmap=cmap, s=5,
                         linewidths=0, zorder=3)
+    ax.axhline(beat_hz, zorder=1, **drive)
     log_frequency_axis(ax.yaxis, ax, "y")
     ax.set(xlabel="phase at pulse (cycles)", ylabel="natural frequency (Hz, log)",
            xlim=(0, 1), ylim=f_lim,
            title=f"Stroboscopic plot: last {n} pulses")
-    ax.legend(loc="lower right", bbox_to_anchor=(1, 1), frameon=False)
+    ax.legend(bbox_to_anchor=(0.5, -0.09), ncols=2, **below)
     fig.colorbar(points, ax=ax, label="pulse number")
 
     for name in ("stair", "strobe"):
